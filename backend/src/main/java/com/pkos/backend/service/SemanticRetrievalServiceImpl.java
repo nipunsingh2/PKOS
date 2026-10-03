@@ -2,15 +2,18 @@ package com.pkos.backend.service;
 
 import java.util.ArrayList;
 import java.util.List;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+
+import com.pkos.backend.config.SearchProperties;
 import com.pkos.backend.dto.search.SemanticSearchResult;
 import com.pkos.backend.entity.User;
 import com.pkos.backend.repository.NoteEmbeddingRepository;
 import com.pkos.backend.repository.NoteRepository;
 import com.pkos.backend.repository.projection.SemanticSearchProjection;
+
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -22,18 +25,10 @@ public class SemanticRetrievalServiceImpl
             LoggerFactory.getLogger(SemanticRetrievalServiceImpl.class);
 
     private final EmbeddingService embeddingService;
-
     private final NoteEmbeddingRepository noteEmbeddingRepository;
-
     private final NoteRepository noteRepository;
-
     private final CurrentUserService currentUserService;
-
-    @Value("${pkos.search.semantic.threshold}")
-    private double similarityThreshold;
-
-    @Value("${pkos.search.semantic.limit}")
-    private int searchLimit;
+    private final SearchProperties searchProperties;
 
     @Override
     public List<SemanticSearchResult> retrieveRelevantNotes(String query) {
@@ -47,7 +42,8 @@ public class SemanticRetrievalServiceImpl
 
         logger.debug("Semantic query: {}", query);
 
-        float[] embedding = embeddingService.generateEmbedding(query);
+        float[] embedding =
+                embeddingService.generateEmbedding(query);
 
         logger.debug(
                 "Embedding generated. Dimension = {}",
@@ -59,7 +55,7 @@ public class SemanticRetrievalServiceImpl
                 noteEmbeddingRepository.findMostSimilarNotesWithScore(
                         currentUser.getId(),
                         embeddingVector,
-                        searchLimit);
+                        searchProperties.getSemanticLimit());
 
         logger.debug(
                 "Vector search returned {} matches",
@@ -74,7 +70,8 @@ public class SemanticRetrievalServiceImpl
                     match.getNoteId(),
                     match.getSimilarity());
 
-            if (match.getSimilarity() < similarityThreshold) {
+            if (match.getSimilarity()
+                    < searchProperties.getSemanticThreshold()) {
 
                 logger.debug(
                         "Rejected because similarity is below threshold");
@@ -82,11 +79,11 @@ public class SemanticRetrievalServiceImpl
                 continue;
             }
 
-                noteRepository
-                        .findByIdAndUserAndDeletedFalseAndArchivedFalse(
-                                match.getNoteId(),
-                                currentUser)
-                        .ifPresent(note -> {
+            noteRepository
+                    .findByIdAndUserAndDeletedFalseAndArchivedFalse(
+                            match.getNoteId(),
+                            currentUser)
+                    .ifPresent(note -> {
 
                         logger.debug(
                                 "Accepted note: {}",
@@ -95,10 +92,8 @@ public class SemanticRetrievalServiceImpl
                         results.add(
                                 new SemanticSearchResult(
                                         note,
-                                        match.getSimilarity()
-                                )
-                        );
-                        });
+                                        match.getSimilarity()));
+                    });
         }
 
         logger.debug(
