@@ -20,55 +20,60 @@ import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
-public class SearchServiceImpl implements SearchService 
-{
-        private final List<SearchSource> searchSources;
-private final CurrentUserService currentUserService;
-private final SearchMapper searchMapper;
-private final HybridRankingService hybridRankingService;
-private final CandidateMergeService candidateMergeService;
-private final SearchProperties searchProperties;
+public class SearchServiceImpl implements SearchService {
 
-@Override
-public SearchResponse search(
-        String query,
-        int page,
-        int size) {
+    private final List<SearchSource> searchSources;
+    private final CurrentUserService currentUserService;
+    private final SearchMapper searchMapper;
+    private final HybridRankingService hybridRankingService;
+    private final CandidateMergeService candidateMergeService;
+    private final SearchProperties searchProperties;
 
-    User currentUser = currentUserService.getCurrentUser();
+    public List<SearchCandidate> searchCandidates(String query) {
 
-    List<SearchCandidate> candidates = new ArrayList<>();
+        User currentUser = currentUserService.getCurrentUser();
 
-    int candidateLimit = searchProperties.getMaxResults();
+        List<SearchCandidate> candidates = new ArrayList<>();
 
-    for (SearchSource searchSource : searchSources) {
-        candidates.addAll(
-                searchSource.search(
-                        currentUser,
-                        query,
-                        0,
-                        candidateLimit
-                )
-        );
+        int candidateLimit = searchProperties.getMaxResults();
+
+        for (SearchSource searchSource : searchSources) {
+            candidates.addAll(
+                    searchSource.search(
+                            currentUser,
+                            query,
+                            0,
+                            candidateLimit
+                    )
+            );
+        }
+
+        List<SearchCandidate> mergedCandidates =
+                candidateMergeService.merge(candidates);
+
+        return hybridRankingService.rank(mergedCandidates);
     }
 
-    List<SearchCandidate> mergedCandidates =
-            candidateMergeService.merge(candidates);
+    @Override
+    public SearchResponse search(
+            String query,
+            int page,
+            int size) {
 
-    List<SearchCandidate> rankedCandidates =
-            hybridRankingService.rank(mergedCandidates);
+        List<SearchCandidate> rankedCandidates =
+                searchCandidates(query);
 
-    long offset = (long) page * size;
+        long offset = (long) page * size;
 
-    List<SearchResult> results = rankedCandidates.stream()
-            .skip(offset)
-            .limit(size)
-            .map(searchMapper::fromSearchCandidate)
-            .toList();
+        List<SearchResult> results = rankedCandidates.stream()
+                .skip(offset)
+                .limit(size)
+                .map(searchMapper::fromSearchCandidate)
+                .toList();
 
-    return SearchResponse.builder()
-            .results(results)
-            .totalResults(rankedCandidates.size())
-            .build();
-}
+        return SearchResponse.builder()
+                .results(results)
+                .totalResults(rankedCandidates.size())
+                .build();
+    }
 }

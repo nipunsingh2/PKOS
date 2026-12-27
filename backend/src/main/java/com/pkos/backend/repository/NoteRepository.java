@@ -1,3 +1,4 @@
+
 package com.pkos.backend.repository;
 
 import com.pkos.backend.entity.Note;
@@ -20,17 +21,22 @@ public interface NoteRepository extends JpaRepository<Note, Long> {
     );
 
     Optional<Note> findByIdAndUserAndDeletedFalse(
-        Long id,
-        User user
-        );
-        
+            Long id,
+            User user
+    );
+
     Optional<Note> findByIdAndUserAndDeletedFalseAndArchivedFalse(
             Long id,
             User user
     );
 
     List<Note> findAllByIdIn(List<Long> ids);
-    
+
+    List<Note> findAllByIdInAndUserAndDeletedFalseAndArchivedFalse(
+            List<Long> ids,
+            User user
+    );
+
     Page<Note> findByNotebookAndUserAndDeletedFalseAndArchivedFalse(
             Notebook notebook,
             User user,
@@ -41,7 +47,6 @@ public interface NoteRepository extends JpaRepository<Note, Long> {
             Notebook notebook,
             User user
     );
-
 
     List<Note> findByUserAndDeletedFalseAndPinnedTrue(
             User user
@@ -67,52 +72,49 @@ public interface NoteRepository extends JpaRepository<Note, Long> {
             User user
     );
 
+    @Query(value = """
+            SELECT *
+            FROM notes n
+            WHERE n.user_id = :userId
+            AND n.deleted = false
+            AND n.archived = false
+            AND n.search_vector @@ websearch_to_tsquery('simple', :query)
+            """,
+            countQuery = """
+            SELECT COUNT(*)
+            FROM notes n
+            WHERE n.user_id = :userId
+            AND n.deleted = false
+            AND n.archived = false
+            AND n.search_vector @@ websearch_to_tsquery('simple', :query)
+            """,
+            nativeQuery = true)
+    Page<Note> searchUserNotes(
+            @Param("userId") Long userId,
+            @Param("query") String query,
+            Pageable pageable
+    );
 
-        @Query(value = """
-                SELECT *
-                FROM notes n
-                WHERE n.user_id = :userId
-                AND n.deleted = false
-                AND n.archived = false
-                AND n.search_vector @@ websearch_to_tsquery('simple', :query)
-                """,
-                countQuery = """
-                SELECT COUNT(*)
-                FROM notes n
-                WHERE n.user_id = :userId
-                AND n.deleted = false
-                AND n.archived = false
-                AND n.search_vector @@ websearch_to_tsquery('simple', :query)
-                """,
-                nativeQuery = true)
-        Page<Note> searchUserNotes(
-                @Param("userId") Long userId,
-                @Param("query") String query,
-                Pageable pageable
-        );
-
-
-        @Query(value = """
-        SELECT
-        n.id AS noteId,
-        n.title AS title,
-        n.content AS content,
-        ts_rank_cd(
-                n.search_vector,
-                websearch_to_tsquery('simple', :query)
-        ) AS keywordRank
-        FROM notes n
-        WHERE n.user_id = :userId
-        AND n.deleted = false
-        AND n.archived = false
-        AND n.search_vector @@ websearch_to_tsquery('simple', :query)
-        ORDER BY keywordRank DESC
-        LIMIT :limit
-        """, nativeQuery = true)
-        List<KeywordSearchProjection> keywordSearch(
-                @Param("userId") Long userId,
-                @Param("query") String query,
-                @Param("limit") int limit
-        );
-
+    @Query(value = """
+            SELECT
+            n.id AS noteId,
+            n.title AS title,
+            n.content AS content,
+            ts_rank_cd(
+                    n.search_vector,
+                    websearch_to_tsquery('simple', :query)
+            ) AS keywordRank
+            FROM notes n
+            WHERE n.user_id = :userId
+            AND n.deleted = false
+            AND n.archived = false
+            AND n.search_vector @@ websearch_to_tsquery('simple', :query)
+            ORDER BY keywordRank DESC
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<KeywordSearchProjection> keywordSearch(
+            @Param("userId") Long userId,
+            @Param("query") String query,
+            @Param("limit") int limit
+    );
 }

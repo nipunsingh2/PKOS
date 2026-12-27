@@ -17,7 +17,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @RequiredArgsConstructor
 public class FallbackLLMService
-implements LLMService {
+        implements LLMService {
 
     private final OpenRouterLLMService openRouterLLMService;
 
@@ -103,7 +103,7 @@ implements LLMService {
             if (!llmProperties
                     .getFallback()
                     .isEnabled()
-                    || !retryExecutor.isRetryable(exception)) {
+                    || !retryExecutor.isFallbackEligible(exception)) {
 
                 throw exception;
             }
@@ -147,7 +147,7 @@ implements LLMService {
                             .getFallback()
                             .isEnabled()
                     || !retryExecutor
-                            .isRetryable(exception)) {
+                            .isFallbackEligible(exception)) {
 
                 throw exception;
             }

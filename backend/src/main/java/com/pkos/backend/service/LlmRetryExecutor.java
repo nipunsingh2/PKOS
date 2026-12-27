@@ -12,4 +12,7 @@ public interface LlmRetryExecutor {
             RuntimeException exception
     );
 
+    boolean isFallbackEligible(
+            RuntimeException exception
+    );
 }

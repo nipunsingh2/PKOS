@@ -107,4 +107,12 @@ public class LlmRetryExecutorImpl
                 || exception.getCause() instanceof SocketTimeoutException;
     }
 
+    @Override
+    public boolean isFallbackEligible(
+            RuntimeException exception
+    ) {
+
+        return isRetryable(exception)
+                || exception instanceof HttpClientErrorException.NotFound;
+    }
 }
